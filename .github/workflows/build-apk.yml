@@ -3,8 +3,8 @@ name: Build APK KomikSpace
 # Cara pakai:
 # 1. Upload zip proyek (komikspace-....zip) ke root repo.
 # 2. Buat file .github/workflows/build-apk.yml berisi teks ini.
-# 3. Settings > Secrets and variables > Actions > tab Variables
-#    > New repository variable: APP_URL = https://alamat-aplikasi-anda
+# 3. (Opsional) Variable APP_URL di Settings > Secrets and variables > Actions
+#    untuk mengganti alamat bawaan di bawah.
 # 4. Tab Actions > Build APK KomikSpace > Run workflow.
 # 5. Setelah hijau, buka run-nya dan unduh artifact "KomikSpace-debug-apk".
 
@@ -20,7 +20,7 @@ jobs:
 
       - name: Cek APP_URL
         env:
-          APP_URL: ${{ vars.APP_URL }}
+          APP_URL: ${{ vars.APP_URL || 'https://ais-pre-zjpvkaka5edxl7jgdj72i5-779626174993.asia-southeast1.run.app' }}
         run: |
           if [ -z "$APP_URL" ]; then
             echo "::error::Variable APP_URL belum diisi (Settings > Secrets and variables > Actions > Variables)."
@@ -58,7 +58,7 @@ jobs:
       - name: Tambah Capacitor
         working-directory: app
         env:
-          APP_URL: ${{ vars.APP_URL }}
+          APP_URL: ${{ vars.APP_URL || 'https://ais-pre-zjpvkaka5edxl7jgdj72i5-779626174993.asia-southeast1.run.app' }}
         run: |
           npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           HOST=$(echo "$APP_URL" | sed -E 's#^https?://##; s#/.*$##')
