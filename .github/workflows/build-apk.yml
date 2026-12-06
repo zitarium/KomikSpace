@@ -1,0 +1,91 @@
+name: Build APK KomikSpace
+
+# Cara pakai:
+# 1. Upload zip proyek (komikspace-....zip) ke root repo.
+# 2. Buat file .github/workflows/build-apk.yml berisi teks ini.
+# 3. Settings > Secrets and variables > Actions > tab Variables
+#    > New repository variable: APP_URL = https://alamat-aplikasi-anda
+# 4. Tab Actions > Build APK KomikSpace > Run workflow.
+# 5. Setelah hijau, buka run-nya dan unduh artifact "KomikSpace-debug-apk".
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil repo
+        uses: actions/checkout@v4
+
+      - name: Cek APP_URL
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "::error::Variable APP_URL belum diisi (Settings > Secrets and variables > Actions > Variables)."
+            exit 1
+          fi
+
+      - name: Ekstrak zip proyek
+        run: |
+          ZIP=$(ls *.zip | head -n 1)
+          echo "Memakai $ZIP"
+          mkdir app
+          unzip -q "$ZIP" -d app
+          # jika zip punya satu folder induk, naikkan isinya
+          if [ ! -f app/package.json ] && [ "$(ls -1 app | wc -l)" = "1" ]; then
+            INNER=$(ls -1 app)
+            mv "app/$INNER"/* "app/$INNER"/.[!.]* app/ 2>/dev/null || true
+          fi
+          ls app
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependensi dan build web
+        working-directory: app
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Tambah Capacitor
+        working-directory: app
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          HOST=$(echo "$APP_URL" | sed -E 's#^https?://##; s#/.*$##')
+          cat > capacitor.config.json <<EOF
+          {
+            "appId": "com.komikspace.app",
+            "appName": "KomikSpace",
+            "webDir": "dist",
+            "server": {
+              "url": "$APP_URL",
+              "androidScheme": "https",
+              "allowNavigation": ["$HOST", "*.firebaseapp.com", "accounts.google.com"]
+            }
+          }
+          EOF
+          cat capacitor.config.json
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK debug
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KomikSpace-debug-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
